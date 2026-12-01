@@ -320,23 +320,12 @@ tr.lewat td{background:rgba(255,92,99,.12)!important}
 @media (prefers-reduced-motion:reduce){#splash svg{display:none}#splash .sp-name{animation:none;opacity:1}#splash{animation:spFade 1.5s linear forwards}}
 /* ---- Gaya Statistik ---- */
 .dhead .btn{border-radius:20px;padding:7px 14px;font-size:12.5px}
-.ds.amaran{border-color:rgba(242,169,59,.5);background:linear-gradient(145deg,rgba(242,169,59,.14),rgba(255,255,255,.03))}
-.ds.amaran b{color:#f5bd6a}
 .ctitle .chips{padding:3px}.ctitle .chips button{padding:4px 10px;font-size:12px}
 .st-t td{vertical-align:middle}
 .st-t .bar2{display:block;height:5px;margin-top:5px;background:rgba(255,255,255,.07);border-radius:4px;overflow:hidden}
 .st-t .bar2 i{display:block;height:100%;background:linear-gradient(90deg,#b3121f,#ff5a3c);border-radius:4px}
 .rk{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.07);font-size:11px;font-weight:700}
 .rk.t3{background:var(--grad);box-shadow:0 0 10px rgba(227,52,63,.45)}
-.dq{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-.dq button{all:unset;box-sizing:border-box;cursor:pointer;background:rgba(63,207,142,.06);border:1px solid rgba(63,207,142,.25);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
-.dq button b{font-size:24px;color:#6fe0ac}
-.dq button span{font-size:13px;font-weight:600}
-.dq button small{font-size:11px;color:var(--mut)}
-.dq button.ada{background:rgba(242,169,59,.08);border-color:rgba(242,169,59,.4)}
-.dq button.ada b{color:#f5bd6a}
-.dq button.ada:hover{border-color:#f2a93b;box-shadow:0 0 14px rgba(242,169,59,.25)}
-.dq button:disabled{cursor:default}
 .st-mini{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:6px}
 .st-sub h3{font-size:12.5px;color:var(--mut);border:0;margin:6px 0 2px;text-transform:uppercase;letter-spacing:.06em}
 .st-cetak{display:flex;gap:6px;align-items:center}.st-cetak input{padding:4px 8px;font-size:12px}
@@ -1189,8 +1178,6 @@ async function simpanSoalan(){
 
 /* ---------- Statistik ---------- */
 let stat={thn:today().slice(0,4),p:'tahun',m:'n'};
-const TANPA_KOS_OK=['Serahan Tangan','Emel','Faks'];      // kaedah yang memang tiada kos pos
-const PERLU_TRACK=['Pos Laju','Pos Berdaftar','Kurier'];  // kaedah yang patut ada no. tracking
 const kunciNama=s=>String(s||'').trim().replace(/\s+/g,' ').toUpperCase();
 function setStat(k,v){stat[k]=v;renderStatistik();}
 // Julat bulan yang adil untuk perbandingan tahun lepas: tahun semasa dihadkan hingga bulan ini
@@ -1202,14 +1189,6 @@ function julatStat(p,thn){
 function kumpul(r,kunci,label){
  const o={};r.forEach(s=>{const k=kunci(s);if(!k)return;o[k]=o[k]||{nama:label(s),n:0,kos:0,akhir:''};o[k].n++;o[k].kos+=Number(s.kos)||0;if((s.tarikhHantar||'')>o[k].akhir)o[k].akhir=s.tarikhHantar;});
  return Object.values(o);
-}
-function semakData(r){
- const sm=[
-  {k:'kos',t:'Tiada kos pos',d:'Kaedah berbayar tetapi kos kosong',f:s=>!TANPA_KOS_OK.includes(s.kaedah)&&(s.kos===''||s.kos==null)},
-  {k:'trk',t:'Tiada no. tracking',d:PERLU_TRACK.join(', '),f:s=>PERLU_TRACK.includes(s.kaedah)&&!String(s.noTracking||'').trim()},
-  {k:'ruj',t:'Tiada no. rujukan',d:'Medan No. Rujukan kosong',f:s=>!String(s.noRuj||'').trim()},
-  {k:'bhg',t:'Tiada bahagian',d:'Medan Bahagian kosong',f:s=>!String(s.disediakan||'').trim()}];
- sm.forEach(x=>x.r=r.filter(x.f));return sm;
 }
 function dataStat(){
  const keluar=cache.filter(s=>s.jenis==='keluar'),thn=stat.thn,py=String(+thn-1);
@@ -1231,7 +1210,7 @@ function dataStat(){
  const G=grp(r),GP=grp(rP);
  const ikutKd={};G.pos.forEach(s=>{const k=s.kaedah||'-';ikutKd[k]=ikutKd[k]||{n:0,kos:0};ikutKd[k].n++;ikutKd[k].kos+=Number(s.kos)||0;});
  const kdPos=Object.entries(ikutKd).sort((x,y)=>y[1].n-x[1].n);
- return {G,GP,kdPos,thn,py,a,b,bAdil,r,rP,bln,bhg,pen,ST,sm:semakData(r),lbl,lblP,kos:sumKos(r),kosP:sumKos(rP)};
+ return {G,GP,kdPos,thn,py,a,b,bAdil,r,rP,bln,bhg,pen,ST,lbl,lblP,kos:sumKos(r),kosP:sumKos(rP)};
 }
 function grafBanding(D){
  // Gaya sama seperti graf Papan Utama: garis licin bercahaya; tahun lepas garis kelabu putus-putus
@@ -1262,7 +1241,7 @@ function renderStatistik(){
  const now=today().slice(0,4),keluar=cache.filter(s=>s.jenis==='keluar');
  const tahunAda=[...new Set([now,stat.thn,...keluar.map(s=>(s.tarikhHantar||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y))])].sort().reverse();
  const D=dataStat(),p=stat.p,chip=(k,t)=>`<button class="${p===k?'on':''}" onclick="setStat('p','${k}')">${t}</button>`;
- const mxB=D.bhg.length?D.bhg[0].kos||1:1,jumMasalah=D.sm.reduce((x,o)=>x+o.r.length,0);
+ const mxB=D.bhg.length?D.bhg[0].kos||1:1;
  const bezaTxt=(x,y)=>{if(!y)return '<span class="mut">tiada data tahun lepas</span>';const d=(x-y)/y*100;return `<span class="chg ${d>0.05?'naik':d<-0.05?'turun':''}">${d>0?'▲':d<0?'▼':''} ${Math.abs(d).toFixed(0)}%</span> <span class="mut">vs ${esc(D.lblP)}</span>`;};
  $('#main').innerHTML=`<div class="dhead"><h2>Statistik Surat Keluar</h2>
   <select class="${/^b/.test(p)?'on':''}" onchange="if(this.value)setStat('p',this.value)" title="Pilih bulan"><option value="">Bulan…</option>${BULAN.map((n,i)=>{const v='b'+String(i+1).padStart(2,'0');return `<option value="${v}"${p===v?' selected':''}>${n}</option>`;}).join('')}</select>
@@ -1274,7 +1253,7 @@ function renderStatistik(){
   <div class="ds utama"><span>Surat keluar</span><b>${D.r.length}</b><small>${esc(D.lbl)}</small><div style="margin-top:4px">${bezaTxt(D.r.length,D.rP.length)}</div></div>
   <div class="ds"><span>Kos pos</span><b style="font-size:21px">${rmK(D.kos)}</b><small>${esc(D.lbl)}</small><div style="margin-top:4px">${bezaTxt(D.kos,D.kosP)}</div></div>
   <div class="ds"><span>Bahagian terlibat</span><b>${D.bhg.filter(o=>o.nama!=='(Tiada bahagian)').length}</b><small>${D.bhg[0]?'Tertinggi: '+esc(D.bhg[0].nama):'—'}</small></div>
-  <div class="ds${jumMasalah?' amaran':''}"><span>Rekod perlu disemak</span><b>${jumMasalah}</b><small>${jumMasalah?'Lihat senarai di bawah':'Semua rekod lengkap ✓'}</small></div>
+  <div class="ds"><span>Purata kos sesurat pos</span><b style="font-size:21px">${rmK(D.G.pos.length?sumKos(D.G.pos)/D.G.pos.length:0)}</b><small>${D.G.pos.length} surat pos</small></div>
  </div>
  <div class="card chart"><div class="ctitle"><div><h2>Perbandingan ${D.thn} vs ${D.py}</h2><span class="mut">${stat.m==='n'?'Bilangan surat':'Kos pos (RM)'} setiap bulan · tempoh dipilih ditanda</span></div>
   <span class="leg"><i style="background:#ff4b55;box-shadow:0 0 8px #ff4b55"></i>${D.thn}</span><span class="leg"><i style="background:none;border:2px dashed #d8cfd0;width:6px;height:6px"></i>${D.py}</span>
@@ -1320,8 +1299,7 @@ function renderStatistik(){
    <div><h3>Ikut Bahagian</h3>${D.ST.bhg.map(o=>`<div class="kb"><span>${esc(o.nama)}</span><span class="bar2"><i style="width:${o.n/D.ST.bhg[0].n*100}%"></i></span><em>${o.n} surat</em></div>`).join('')}</div>
    <div><h3>Penerima Utama</h3>${D.ST.pen.map(o=>`<div class="kb"><span>${esc(o.nama)}</span><span class="bar2"><i style="width:${o.n/D.ST.pen[0].n*100}%"></i></span><em>${o.n} · ${fmt(o.akhir)}</em></div>`).join('')}</div>
   </div>`:'<div class="empty">Tiada surat serahan tangan dalam tempoh ini.</div>'}</div>
- <div class="card"><div class="ctitle"><h2>Semakan Kualiti Data</h2><span class="mut">${esc(D.lbl)} · klik untuk lihat dan betulkan rekod</span></div>
-  <div class="dq">${D.sm.map(o=>`<button class="${o.r.length?'ada':''}" onclick="lihatSemakan('${o.k}')" ${o.r.length?'':'disabled'}><b>${o.r.length}</b><span>${o.t}</span><small>${esc(o.d)}</small></button>`).join('')}</div></div>`;
+`;
 }
 // t: 'b01'..'b12' (bulan), 's1'..'s4' (suku) atau 'tahun', bagi tahun dipilih dalam Statistik
 function cetakLaporanSerahan(t){
@@ -1342,15 +1320,6 @@ function cetakLaporanSerahan(t){
  <table class="sum"><thead><tr><th>Bahagian</th><th>Bilangan</th></tr></thead><tbody>${D.ST.bhg.map(o=>`<tr><td>${esc(o.nama)}</td><td class="num">${o.n}</td></tr>`).join('')}<tr><th>Jumlah</th><th class="num">${r.length}</th></tr></tbody></table></div>
  <p style="font-size:11px;margin-top:18px">Dicetak pada ${fmt(today())}</p></div>`);
 }
-function lihatSemakan(k){
- const o=dataStat().sm.find(x=>x.k===k);if(!o||!o.r.length)return;
- const r=o.r.slice().sort((a,b)=>(a.tarikhHantar||'').localeCompare(b.tarikhHantar||''));
- $('#mTitle').textContent=`${o.t} (${r.length})`;
- $('#mBody').innerHTML=`<p class="mut">${esc(o.d)}. Klik Buka untuk kemas kini rekod.</p><div class="tbl-wrap"><table><thead><tr><th>Bil</th><th>Tarikh Hantar</th><th>No. Rujukan</th><th>Penerima</th><th>Kaedah</th><th>Bahagian</th><th></th></tr></thead><tbody>
- ${r.map((s,i)=>`<tr><td>${i+1}</td><td>${fmt(s.tarikhHantar)}</td><td>${esc(s.noRuj)}</td><td>${esc(s.penerima)}</td><td>${esc(s.kaedah)}</td><td>${esc(s.disediakan)}</td><td><button class="btn sm" onclick="openForm('keluar','${s.id}')">Buka</button></td></tr>`).join('')}
- </tbody></table></div><div class="mfoot"><span style="flex:1"></span><button class="btn sec" onclick="closeModal()">Tutup</button></div>`;
- $('#modal').classList.remove('hidden');
-}
 function eksportStatCSV(){
  const D=dataStat(),q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;},rows=[];
  const add=(...a)=>rows.push(a.map(q).join(','));
@@ -1363,7 +1332,6 @@ function eksportStatCSV(){
  add('C. 10 PENERIMA PALING KERAP',D.lbl);add('Bil','Penerima','Bil. Surat','Kos (RM)','Terakhir Dihantar');
  D.pen.forEach((o,i)=>add(i+1,o.nama,o.n,o.kos.toFixed(2),fmt(o.akhir)));add();
  add('D. SERAHAN TANGAN',D.lbl);add('Bilangan surat',D.ST.r.length);add('Peratus daripada semua surat',D.r.length?(D.ST.r.length/D.r.length*100).toFixed(1)+'%':'0%');add('Penerima berbeza',D.ST.nPen);add('Bahagian','Bil. Surat');D.ST.bhg.forEach(o=>add(o.nama,o.n));add();
- add('E. SEMAKAN KUALITI DATA',D.lbl);add('Perkara','Bil. Rekod');D.sm.forEach(o=>add(o.t,o.r.length));
  download(`Statistik_Surat_Keluar_${D.thn}_${stat.p.toUpperCase()}.csv`,new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
  toast('Fail CSV dimuat turun');
 }
@@ -1392,8 +1360,6 @@ function cetakStatistik(){
  <tr><td>Peratus daripada semua surat</td><td class="num">${D.rP.length?(D.ST.rP.length/D.rP.length*100).toFixed(1):'0.0'}%</td><td class="num">${D.r.length?(D.ST.r.length/D.r.length*100).toFixed(1):'0.0'}%</td></tr>
  <tr><td>Penerima berbeza</td><td class="num">${new Set(D.ST.rP.map(s=>kunciNama(s.penerima))).size}</td><td class="num">${D.ST.nPen}</td></tr></tbody></table>
  ${D.ST.bhg.length?`<table style="margin-top:6px"><thead><tr><th style="width:8%">Bil</th><th>Bahagian</th><th>Bil. Serahan Tangan</th></tr></thead><tbody>${D.ST.bhg.map((o,i)=>`<tr><td>${i+1}</td><td>${esc(o.nama)}</td><td class="num">${o.n}</td></tr>`).join('')}</tbody></table>`:''}
- ${h3('F. Semakan Kualiti Data')}<table><thead><tr><th>Perkara</th><th>Bil. Rekod</th></tr></thead><tbody>
- ${D.sm.map(o=>`<tr><td>${o.t} <span style="font-size:10px">(${esc(o.d)})</span></td><td class="num">${o.r.length}</td></tr>`).join('')}</tbody></table>
  <table style="margin-top:34px;border:0"><tr>
  <td style="border:0;width:50%;padding-right:30px"><b>Disediakan oleh:</b><br><br><br>.......................................................<br>Nama:<br>Jawatan:<br>Tarikh:</td>
  <td style="border:0;width:50%"><b>Disemak oleh:</b><br><br><br>.......................................................<br>Nama: ${esc(tetapan.penyemak||'')}<br>Jawatan:<br>Tarikh:</td></tr></table>
