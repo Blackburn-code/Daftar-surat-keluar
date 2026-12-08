@@ -974,7 +974,9 @@ function janaLaporan(){
  else{dari=$('#rDari').value;hingga=$('#rHingga').value;label=`Tempoh: ${fmt(dari)} hingga ${fmt(hingga)}`;}
  if(!dari||!hingga){toast('Sila pilih tarikh');return;}
  const key=j==='masuk'?'tarikhTerima':'tarikhHantar';
- const r=cache.filter(s=>s.jenis===j&&s[key]>=dari&&s[key]<=hingga).sort((a,b)=>a[key].localeCompare(b[key])||a.dibuat-b.dibuat);
+ const rSemua=cache.filter(s=>s.jenis===j&&s[key]>=dari&&s[key]<=hingga).sort((a,b)=>a[key].localeCompare(b[key])||a.dibuat-b.dibuat);
+ // Laporan Kos Pos: surat pos sahaja (Serahan Tangan ada laporan sendiri dalam Statistik)
+ const r=j==='keluar'?rSemua.filter(s=>!BUKAN_POS.includes(s.kaedah)):rSemua;
  const ikut={};r.forEach(s=>{const k=s.kaedah||'-';ikut[k]=ikut[k]||{n:0,kos:0};ikut[k].n++;ikut[k].kos+=Number(s.kos)||0;});
  let h=`<div class="rpt"><h1>${esc(tetapan.org)}</h1><div class="sub"><b>${j==='masuk'?'BUKU DAFTAR SURAT MASUK':'LAPORAN KOS POS'}</b><br>${label}</div><table><thead>`;
  if(j==='masuk'){
@@ -993,9 +995,9 @@ function janaLaporan(){
  h+=`<p style="font-size:11px;margin-top:18px">Dicetak pada ${fmt(today())}</p></div>`;
  if(j==='keluar'){
   // Paparan & cetakan utama: Senarai Penghantaran Pos (Lampiran A). Laporan kos disimpan berasingan.
-  const L=pisahLampiran(r);lastKos=h;lastBil=L.pos.length+L.st.length;lastReport=L.html||htmlLampiranA([]);
+  const L=pisahLampiran(rSemua);lastKos=h;lastBil=L.pos.length+L.st.length;lastReport=L.html||htmlLampiranA([]);
   const jum=Object.values(ikut).reduce((a,o)=>a+o.kos,0);
-  $('#rOut').innerHTML=`<p class="mut" style="margin-top:0">${label} · ${r.length} surat${r.length?'':' — tiada rekod dalam tempoh ini'}</p>
+  $('#rOut').innerHTML=`<p class="mut" style="margin-top:0">${label} · ${r.length} surat pos${L.st.length?` · ${L.st.length} serahan tangan`:''}${rSemua.length?'':' — tiada rekod dalam tempoh ini'}</p>
   <div class="laPrev">${lastReport}</div>
   <h3>Ringkasan Kos Pos (tidak dicetak dalam Lampiran A)</h3>
   <table class="sum"><thead><tr><th>Kaedah</th><th>Bilangan</th><th>Kos (RM)</th></tr></thead><tbody>
