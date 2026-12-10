@@ -334,6 +334,11 @@ tr.lewat td{background:rgba(255,92,99,.12)!important}
 .st-harian .la-jadual th{white-space:normal;vertical-align:middle;padding:5px 4px}
 .pecah-ms{break-before:page;page-break-before:always;height:0}
 .laPrev .pecah-ms{border-top:2px dashed #999;margin:26px 0}
+[hidden]{display:none!important}
+.st-wang{border:1px solid var(--line);border-radius:10px;padding:8px 12px 10px;margin:2px 0;background:rgba(242,169,59,.06)}
+.st-wang legend{font-size:12px;font-weight:700;padding:0 6px;color:#f5bd6a}
+.st-nota{font-size:11px;margin:8px 0 0}
+.st-wangsel{font-size:10px;font-weight:700;margin-top:3px}
 .jp{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:6px}
 .jp-k{border:1px solid var(--line);border-radius:14px;padding:14px;background:rgba(255,255,255,.03);border-top:3px solid #ff4b55}
 .jp-k.st{border-top-color:#3fcf8e}.jp-k.ef{border-top-color:#7aa7ff}
@@ -433,7 +438,7 @@ tr.lewat td{background:rgba(255,92,99,.12)!important}
 <div id="lock" class="lock hidden"></div>
 
 <div id="modal" class="modal hidden"><div class="mbox"><div class="mhead"><h2 id="mTitle"></h2><button class="x" onclick="closeModal()">&times;</button></div><div id="mBody"></div></div></div>
-<datalist id="dlBahagian"></datalist><datalist id="dlPenghantar"></datalist>
+<datalist id="dlBahagian"></datalist><datalist id="dlPenghantar"></datalist><datalist id="dlBank"></datalist>
 <div id="toast"></div>
 <div id="printZone"></div>
 
@@ -739,8 +744,14 @@ function openForm(j,id){
   <label class="full">Perkara *<textarea name="perkara" required>${v('perkara')}</textarea></label>
   <label>Klasifikasi${sel('klasifikasi',KLAS)}</label>
   <label>Kaedah Hantar${sel('kaedah',KAEDAH)}</label>
-  <label>No. Tracking / Pendaftaran<input name="noTracking" value="${v('noTracking')}"></label>
-  <label>Kos Pos (RM)<input type="number" step="0.01" min="0" name="kos" value="${v('kos')}"></label>
+  <label class="bkn-st">No. Tracking / Pendaftaran<input name="noTracking" value="${v('noTracking')}"></label>
+  <label class="bkn-st">Kos Pos (RM)<input type="number" step="0.01" min="0" name="kos" value="${v('kos')}"></label>
+  <fieldset class="full st-wang"><legend>✋ Butiran Serahan Tangan</legend><div class="grid">
+   <label>Jenis Serahan${sel('jenisSerahan',JENIS_SERAHAN)}</label>
+   <label class="st-amaun">Amaun (RM)<input type="number" step="0.01" min="0" name="amaun" value="${v('amaun')}" placeholder="0.00"></label>
+   <label class="st-cek">No. Cek<input name="noCek" value="${v('noCek')}" placeholder="cth: 123456"></label>
+   <label class="st-cek">Bank<input name="bank" list="dlBank" value="${v('bank')}" placeholder="cth: Bank Islam" autocomplete="off"></label>
+  </div><p class="mut st-nota">Amaun cek / tunai <b>bukan</b> kos pos, tidak dicampur dalam Laporan Kos Pos.</p></fieldset>
   <label class="full">Catatan<textarea name="catatan">${v('catatan')}</textarea></label>`;
  }
  h+=`</div><h3>Lampiran (imbasan surat)</h3><div id="lampList"></div>
@@ -749,6 +760,13 @@ function openForm(j,id){
  <button type="button" class="btn sec" onclick="closeModal()">Batal</button><button class="btn">Simpan</button></div></form>`;
  $('#mTitle').textContent=(s?'Kemaskini':'Daftar')+' Surat '+(j==='masuk'?'Masuk':'Keluar');
  $('#mBody').innerHTML=h;$('#modal').classList.remove('hidden');renderLamp();
+ if(j==='keluar'){const f=$('#frm');$('#dlBank').innerHTML=[...new Set(['Bank Islam','Maybank','CIMB Bank','Bank Rakyat','RHB Bank','Public Bank','Bank Muamalat','AmBank','Affin Bank','BSN',...cache.map(x=>(x.bank||'').trim()).filter(Boolean)])].map(b=>`<option value="${esc(b)}">`).join('');f.kaedah.addEventListener('change',()=>togolSerahan(f));f.jenisSerahan.addEventListener('change',()=>togolSerahan(f));togolSerahan(f);}
+}
+// Papar butiran cek/tunai hanya bila Kaedah = Serahan Tangan
+function togolSerahan(f){
+ const st=f.kaedah.value==='Serahan Tangan',js=f.jenisSerahan.value;
+ f.querySelector('.st-wang').hidden=!st;f.querySelectorAll('.bkn-st').forEach(e=>e.hidden=st);
+ f.querySelectorAll('.st-cek').forEach(e=>e.hidden=js!=='Cek');f.querySelector('.st-amaun').hidden=js==='Surat';
 }
 function closeModal(){$('#modal').classList.add('hidden');formState=null;}
 function renderLamp(){
@@ -774,7 +792,12 @@ async function saveForm(e){
   if(rec.agihKepada&&rec.status==='Baru')rec.status='Diagihkan';
   if(rec.agihKepada&&!rec.tarikhAgih)rec.tarikhAgih=today();
   if(rec.status==='Selesai'&&!rec.tarikhSelesai)rec.tarikhSelesai=today();
- }else rec.kos=rec.kos===''?'':Number(rec.kos);
+ }else{
+  rec.kos=rec.kos===''?'':Number(rec.kos);
+  if(rec.kaedah==='Serahan Tangan'){rec.kos='';rec.noTracking='';if(rec.jenisSerahan!=='Cek')rec.noCek=rec.bank='';if(rec.jenisSerahan==='Surat')rec.amaun='';}
+  else{rec.jenisSerahan=rec.noCek=rec.bank=rec.amaun='';}
+  rec.amaun=rec.amaun===''||rec.amaun==null?'':Number(rec.amaun);
+ }
  try{
   for(const id of formState.removed)await del('fail',id);
   const lamp=formState.lampiran.slice();
@@ -907,6 +930,12 @@ function htmlLampiranA(r){
 // Lampiran A hanya untuk surat pos. Serahan Tangan dicetak pada muka surat berasingan (Senarai Serahan Tangan).
 // Emel dan Faks bukan pos: tidak dicetak dalam mana-mana senarai.
 const BUKAN_POS=['Serahan Tangan','Emel','Faks'];
+const JENIS_SERAHAN=['Surat','Cek','Tunai'];
+const jnsST=s=>s.jenisSerahan||'Surat',amST=s=>Number(s.amaun)||0;
+// Teks ringkas cek/tunai untuk cetakan, cth "Cek No. 123456 (Bank Islam) · RM 1,250.00"
+// cth "2 cek · 1 tunai · RM 2,750.00" (kosong jika tiada cek/tunai)
+const ringkasWang=r=>{const c=r.filter(s=>jnsST(s)==='Cek').length,t=r.filter(s=>jnsST(s)==='Tunai').length;if(!c&&!t)return'';return[c&&c+' cek',t&&t+' tunai'].filter(Boolean).join(' · ')+' · '+rmK(r.reduce((a,s)=>a+amST(s),0));};
+const wangST=s=>{const j=jnsST(s);if(j==='Surat')return'';return(j==='Cek'?'Cek'+(s.noCek?' No. '+s.noCek:'')+(s.bank?' ('+s.bank+')':''):'Wang Tunai')+(s.amaun!==''&&s.amaun!=null?' · '+rmK(s.amaun):'');};
 function pisahLampiran(r){const pos=r.filter(s=>!BUKAN_POS.includes(s.kaedah)),st=r.filter(s=>s.kaedah==='Serahan Tangan');
  const bhg=[];if(pos.length)bhg.push(htmlLampiranA(pos));if(st.length)bhg.push(htmlSerahanTangan(st));
  return {pos,st,html:bhg.join('<div class="pecah-ms"></div>')};}
@@ -1296,6 +1325,7 @@ function renderStatistik(){
   <div class="dstats st-mini">
    <div class="ds"><span>Bilangan surat</span><b>${D.ST.r.length}</b><small>${D.r.length?(D.ST.r.length/D.r.length*100).toFixed(1):'0.0'}% daripada semua surat</small><div style="margin-top:4px">${bezaTxt(D.ST.r.length,D.ST.rP.length)}</div></div>
    <div class="ds"><span>Penerima berbeza</span><b>${D.ST.nPen}</b><small>${D.ST.bhg.filter(o=>o.nama!=='(Tiada bahagian)').length} bahagian terlibat</small></div>
+   <div class="ds"><span>Cek / Tunai diserahkan</span><b>${rmK(D.ST.r.reduce((a,s)=>a+amST(s),0))}</b><small>${D.ST.r.filter(s=>jnsST(s)==='Cek').length} cek · ${D.ST.r.filter(s=>jnsST(s)==='Tunai').length} tunai</small></div>
   </div>
   ${D.ST.r.length?`<div class="drow st-sub" style="gap:20px">
    <div><h3>Ikut Bahagian</h3>${D.ST.bhg.map(o=>`<div class="kb"><span>${esc(o.nama)}</span><span class="bar2"><i style="width:${o.n/D.ST.bhg[0].n*100}%"></i></span><em>${o.n} surat</em></div>`).join('')}</div>
@@ -1314,12 +1344,13 @@ function cetakLaporanSerahan(t){
  const D={lbl,ST:{bhg:kumpul(r,s=>kunciNama(s.disediakan)||'(TIADA)',s=>(s.disediakan||'').trim()||'(Tiada bahagian)').sort((x,y)=>y.n-x.n)}};
  const bln={};r.forEach(s=>{const m=(s.tarikhHantar||'').slice(0,7);bln[m]=(bln[m]||0)+1;});
  cetak(`<div class="rpt"><h1>${esc(tetapan.org)}</h1><div class="sub"><b>LAPORAN SERAHAN TANGAN SURAT</b><br>${esc(D.lbl)}</div>
- <table><thead><tr><th>Bil</th><th>Tarikh Hantar</th><th>No. Rujukan</th><th>Tarikh Surat</th><th>Penerima</th><th>Alamat</th><th>Perkara</th><th>Bahagian</th><th>Nama Penghantar</th><th>Catatan</th></tr></thead><tbody>
- ${r.map((s,i)=>`<tr><td>${i+1}</td><td>${fmt(s.tarikhHantar)}</td><td>${esc(s.noRuj)}</td><td>${fmt(s.tarikhSurat)}</td><td>${esc(s.penerima)}</td><td>${nl(s.alamat)}</td><td>${esc(s.perkara)}</td><td>${esc(s.disediakan)}</td><td>${esc(s.namaPenghantar)}</td><td>${nl(s.catatan)}</td></tr>`).join('')}
+ <table><thead><tr><th>Bil</th><th>Tarikh Hantar</th><th>No. Rujukan</th><th>Tarikh Surat</th><th>Penerima</th><th>Alamat</th><th>Perkara</th><th>Jenis</th><th>Amaun (RM)</th><th>Bahagian</th><th>Nama Penghantar</th><th>Catatan</th></tr></thead><tbody>
+ ${r.map((s,i)=>`<tr><td>${i+1}</td><td>${fmt(s.tarikhHantar)}</td><td>${esc(s.noRuj)}</td><td>${fmt(s.tarikhSurat)}</td><td>${esc(s.penerima)}</td><td>${nl(s.alamat)}</td><td>${esc(s.perkara)}</td><td>${jnsST(s)}${jnsST(s)==='Cek'&&(s.noCek||s.bank)?`<br><small>${esc([s.noCek,s.bank].filter(Boolean).join(' · '))}</small>`:''}</td><td class="num">${s.amaun!==''&&s.amaun!=null?amST(s).toLocaleString('ms-MY',{minimumFractionDigits:2,maximumFractionDigits:2}):''}</td><td>${esc(s.disediakan)}</td><td>${esc(s.namaPenghantar)}</td><td>${nl(s.catatan)}</td></tr>`).join('')}
  </tbody></table>
  <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
  <table class="sum"><thead><tr><th>Bulan</th><th>Bilangan</th></tr></thead><tbody>${Object.entries(bln).sort().map(([m,n])=>`<tr><td>${namaBulan(m)}</td><td class="num">${n}</td></tr>`).join('')}<tr><th>Jumlah</th><th class="num">${r.length}</th></tr></tbody></table>
- <table class="sum"><thead><tr><th>Bahagian</th><th>Bilangan</th></tr></thead><tbody>${D.ST.bhg.map(o=>`<tr><td>${esc(o.nama)}</td><td class="num">${o.n}</td></tr>`).join('')}<tr><th>Jumlah</th><th class="num">${r.length}</th></tr></tbody></table></div>
+ <table class="sum"><thead><tr><th>Bahagian</th><th>Bilangan</th></tr></thead><tbody>${D.ST.bhg.map(o=>`<tr><td>${esc(o.nama)}</td><td class="num">${o.n}</td></tr>`).join('')}<tr><th>Jumlah</th><th class="num">${r.length}</th></tr></tbody></table>
+ ${ringkasWang(r)?`<table class="sum"><thead><tr><th>Jenis Serahan</th><th>Bilangan</th><th>Amaun (RM)</th></tr></thead><tbody>${JENIS_SERAHAN.map(j=>{const x=r.filter(s=>jnsST(s)===j);return x.length?`<tr><td>${j}</td><td class="num">${x.length}</td><td class="num">${j==='Surat'?'–':rmK(x.reduce((a,s)=>a+amST(s),0)).slice(3)}</td></tr>`:'';}).join('')}<tr><th>Jumlah Cek + Tunai</th><th class="num">${r.filter(s=>jnsST(s)!=='Surat').length}</th><th class="num">${rmK(r.reduce((a,s)=>a+amST(s),0)).slice(3)}</th></tr></tbody></table>`:''}</div>
  <p style="font-size:11px;margin-top:18px">Dicetak pada ${fmt(today())}</p></div>`);
 }
 function eksportStatCSV(){
@@ -1333,7 +1364,7 @@ function eksportStatCSV(){
  D.bhg.forEach(o=>add(o.nama,o.n,o.kos.toFixed(2),D.kos?(o.kos/D.kos*100).toFixed(1):'0.0'));add();
  add('C. 10 PENERIMA PALING KERAP',D.lbl);add('Bil','Penerima','Bil. Surat','Kos (RM)','Terakhir Dihantar');
  D.pen.forEach((o,i)=>add(i+1,o.nama,o.n,o.kos.toFixed(2),fmt(o.akhir)));add();
- add('D. SERAHAN TANGAN',D.lbl);add('Bilangan surat',D.ST.r.length);add('Peratus daripada semua surat',D.r.length?(D.ST.r.length/D.r.length*100).toFixed(1)+'%':'0%');add('Penerima berbeza',D.ST.nPen);add('Bahagian','Bil. Surat');D.ST.bhg.forEach(o=>add(o.nama,o.n));add();
+ add('D. SERAHAN TANGAN',D.lbl);add('Bilangan surat',D.ST.r.length);add('Peratus daripada semua surat',D.r.length?(D.ST.r.length/D.r.length*100).toFixed(1)+'%':'0%');add('Penerima berbeza',D.ST.nPen);add('Bilangan cek',D.ST.r.filter(s=>jnsST(s)==='Cek').length);add('Bilangan tunai',D.ST.r.filter(s=>jnsST(s)==='Tunai').length);add('Jumlah amaun cek + tunai (RM)',D.ST.r.reduce((a,s)=>a+amST(s),0).toFixed(2));add('Bahagian','Bil. Surat');D.ST.bhg.forEach(o=>add(o.nama,o.n));add();
  download(`Statistik_Surat_Keluar_${D.thn}_${stat.p.toUpperCase()}.csv`,new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
  toast('Fail CSV dimuat turun');
 }
@@ -1360,7 +1391,8 @@ function cetakStatistik(){
  ${h3('E. Serahan Tangan')}<table><thead><tr><th>Perkara</th><th>${esc(D.lblP)}</th><th>${esc(D.lbl)}</th></tr></thead><tbody>
  <tr><td>Bilangan surat serahan tangan</td><td class="num">${D.ST.rP.length}</td><td class="num">${D.ST.r.length}</td></tr>
  <tr><td>Peratus daripada semua surat</td><td class="num">${D.rP.length?(D.ST.rP.length/D.rP.length*100).toFixed(1):'0.0'}%</td><td class="num">${D.r.length?(D.ST.r.length/D.r.length*100).toFixed(1):'0.0'}%</td></tr>
- <tr><td>Penerima berbeza</td><td class="num">${new Set(D.ST.rP.map(s=>kunciNama(s.penerima))).size}</td><td class="num">${D.ST.nPen}</td></tr></tbody></table>
+ <tr><td>Penerima berbeza</td><td class="num">${new Set(D.ST.rP.map(s=>kunciNama(s.penerima))).size}</td><td class="num">${D.ST.nPen}</td></tr>
+ <tr><td>Cek / tunai diserahkan</td><td class="num">${D.ST.rP.filter(s=>jnsST(s)!=='Surat').length} · ${rmK(D.ST.rP.reduce((a,s)=>a+amST(s),0))}</td><td class="num">${D.ST.r.filter(s=>jnsST(s)!=='Surat').length} · ${rmK(D.ST.r.reduce((a,s)=>a+amST(s),0))}</td></tr></tbody></table>
  ${D.ST.bhg.length?`<table style="margin-top:6px"><thead><tr><th style="width:8%">Bil</th><th>Bahagian</th><th>Bil. Serahan Tangan</th></tr></thead><tbody>${D.ST.bhg.map((o,i)=>`<tr><td>${i+1}</td><td>${esc(o.nama)}</td><td class="num">${o.n}</td></tr>`).join('')}</tbody></table>`:''}
  <table style="margin-top:34px;border:0"><tr>
  <td style="border:0;width:50%;padding-right:30px"><b>Disediakan oleh:</b><br><br><br>.......................................................<br>Nama:<br>Jawatan:<br>Tarikh:</td>
@@ -1379,10 +1411,10 @@ function cetakSerahanHarian(t){
 function htmlSerahanTangan(r){
  const uniq=k=>[...new Set(r.map(s=>(s[k]||'').trim()).filter(Boolean))].join(', ');
  const f=(l,v)=>`<div class="baris"><span class="lbl">${l}</span><span class="isi">${v}</span></div>`;
- let baris=r.map((s,i)=>`<tr><td class="c">${i+1}</td><td>${esc(s.noRuj)}</td><td><b>${esc(s.penerima)}</b>${s.alamat?'<br>'+nl(s.alamat):''}</td><td>${esc(s.perkara)}</td><td></td><td></td></tr>`).join('');
+ let baris=r.map((s,i)=>`<tr><td class="c">${i+1}</td><td>${esc(s.noRuj)}</td><td><b>${esc(s.penerima)}</b>${s.alamat?'<br>'+nl(s.alamat):''}</td><td>${esc(s.perkara)}${wangST(s)?`<div class="st-wangsel">${esc(wangST(s))}</div>`:''}</td><td></td><td></td></tr>`).join('');
  for(let i=r.length;i<8;i++)baris+=`<tr class="kosong st-kosong"><td class="c">${i+1}</td><td></td><td></td><td></td><td></td><td></td></tr>`;
  return `<div class="lampA st-harian"><div class="la-tajuk"><div class="t1">${esc(tetapan.org).toUpperCase()}</div><div class="t2">SENARAI SERAHAN TANGAN SURAT</div><div class="t3">(Akuan Penerimaan Surat Yang Dihantar Sendiri)</div></div>
- <div class="la-info">${f('Tarikh Serahan',esc(uniq('tarikhHantar').split(', ').map(fmt).join(', ')))}${f('Bilangan Surat',r.length)}${f('Nama Penghantar',esc(uniq('namaPenghantar')))}${f('Bahagian',esc(uniq('disediakan')))}</div>
+ <div class="la-info">${f('Tarikh Serahan',esc(uniq('tarikhHantar').split(', ').map(fmt).join(', ')))}${f('Bilangan Surat',r.length)}${f('Nama Penghantar',esc(uniq('namaPenghantar')))}${f('Bahagian',esc(uniq('disediakan')))}${ringkasWang(r)?f('Cek / Tunai',esc(ringkasWang(r))):''}</div>
  <table class="la-jadual"><colgroup><col style="width:6%"><col style="width:15%"><col style="width:27%"><col style="width:18%"><col style="width:19%"><col style="width:15%"></colgroup>
  <thead><tr><th>Bil.</th><th>No. Rujukan</th><th>Nama &amp; Alamat Penerima</th><th>Perkara</th><th>Nama &amp; Tandatangan Penerima</th><th>Tarikh, Masa &amp; Cop</th></tr></thead>
  <tbody>${baris}</tbody></table>
