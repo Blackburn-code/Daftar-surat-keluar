@@ -1299,7 +1299,7 @@ function renderStatistik(){
     <div class="jp-kd">${D.kdPos.map(([k,o])=>`<div class="kb"><span>${esc(k)}</span><span class="bar2"><i style="width:${o.n/D.kdPos[0][1].n*100}%"></i></span><em>${o.n} · ${rmK(o.kos)}</em></div>`).join('')||'<div class="mut">Tiada surat pos.</div>'}</div></div>
    <div class="jp-k st"><div class="jp-h"><span class="jp-i">✋</span><b>Serahan Tangan</b><em>${D.r.length?(D.G.st.length/D.r.length*100).toFixed(0):0}%</em></div>
     <div class="jp-n"><strong>${D.G.st.length}</strong> surat ${bezaTxt(D.G.st.length,D.GP.st.length)}</div>
-    <div class="jp-r"><span>Kos pos</span><b>RM 0.00</b></div>
+    <div class="jp-r"><span>Cek / Tunai <small>(${D.G.st.filter(s=>jnsST(s)==='Cek').length} cek · ${D.G.st.filter(s=>jnsST(s)==='Tunai').length} tunai)</small></span><b>${rmK(D.G.st.reduce((a,s)=>a+amST(s),0))}</b></div>
     <div class="jp-r"><span>Penerima berbeza</span><b>${D.ST.nPen}</b></div>
     <div class="mut" style="margin-top:8px">Butiran penuh di kad ✋ Serahan Tangan di bawah.</div></div>
    ${D.G.ef.length?`<div class="jp-k ef"><div class="jp-h"><span class="jp-i">✉️</span><b>Emel / Faks</b><em>${(D.G.ef.length/D.r.length*100).toFixed(0)}%</em></div>
